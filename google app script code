@@ -1,0 +1,106 @@
+/*************************************************
+ * SRMS RESULT API - FINAL STABLE VERSION
+ * Samyak Computer Classes
+ *************************************************/
+
+function doGet(e) {
+  try {
+    const studentId = (e.parameter.studentId || "").trim().toUpperCase();
+    const callback = e.parameter.callback;
+
+    if (!studentId) {
+      return output({ error: "Student ID missing" }, callback);
+    }
+
+    const row = getStudentRow(studentId);
+
+    if (!row) {
+      return output({ error: "Student not found" }, callback);
+    }
+
+    return output(mapRow(row), callback);
+
+  } catch (err) {
+    return output({ error: err.toString() }, e.parameter.callback);
+  }
+}
+
+/*************************************************
+ * REAL-TIME LOOKUP (NO CACHE)
+ *************************************************/
+function getStudentRow(studentId) {
+  const sheet = SpreadsheetApp
+    .getActiveSpreadsheet()
+    .getSheetByName("FINAL_RESULT");
+
+  const data = sheet.getDataRange().getValues();
+
+  if (!data || data.length < 2) return null;
+
+  const headers = data[0].map(h => String(h).trim().toLowerCase());
+  const idCol = headers.indexOf("student id");
+
+  if (idCol === -1) {
+    throw new Error("Student ID column not found");
+  }
+
+  const id = studentId.trim().toUpperCase();
+
+  for (let i = 1; i < data.length; i++) {
+    const rowId = String(data[i][idCol]).trim().toUpperCase();
+
+    if (rowId === id) {
+      return data[i];
+    }
+  }
+
+  return null;
+}
+
+/*************************************************
+ * MAP ROW
+ *************************************************/
+function mapRow(row) {
+  return {
+    id: row[0],
+    name: row[1],
+    mobile: row[2],
+    email: row[3],
+    batch: row[4],
+
+    excelTheory: row[5],
+    wordTheory: row[6],
+    pptTheory: row[7],
+
+    excelPractical: row[8],
+    wordPractical: row[9],
+    pptPractical: row[10],
+
+    theoryTotal: row[11],
+    practicalTotal: row[12],
+    grandTotal: row[13],
+    percentage: row[14],
+    grade: row[15],
+    result: row[16],
+
+    certificateNumber: row[17],
+    issueDate: row[18]
+  };
+}
+
+/*************************************************
+ * OUTPUT
+ *************************************************/
+function output(data, callback) {
+  const json = JSON.stringify(data);
+
+  if (callback) {
+    return ContentService
+      .createTextOutput(`${callback}(${json})`)
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+
+  return ContentService
+    .createTextOutput(json)
+    .setMimeType(ContentService.MimeType.JSON);
+}

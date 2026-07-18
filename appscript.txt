@@ -1,0 +1,149 @@
+/*************************************************
+ * SRMS RESULT API - FINAL 100 MARK SYSTEM
+ * SAMYAK Computer Classes
+ *************************************************/
+
+function doGet(e) {
+  try {
+    const studentId = (e.parameter.studentId || "").trim().toUpperCase();
+    const callback = e.parameter.callback;
+
+    if (!studentId) {
+      return output({ error: "Student ID missing" }, callback);
+    }
+
+    const payload = findStudent(studentId);
+
+    if (!payload) {
+      return output({ error: "Student not found" }, callback);
+    }
+
+    const result = mapRow(payload);
+
+    return output(result, callback);
+
+  } catch (err) {
+    return output({ error: err.toString() }, e.parameter.callback);
+  }
+}
+
+
+/*************************************************
+ * FIND STUDENT (SAFE SEARCH)
+ *************************************************/
+function findStudent(studentId) {
+  const sheet = SpreadsheetApp
+    .getActiveSpreadsheet()
+    .getSheetByName("FINAL_RESULT");
+
+  const data = sheet.getDataRange().getValues();
+
+  if (!data || data.length < 2) return null;
+
+  const headers = data[0].map(h => String(h).trim().toLowerCase());
+  const idCol = headers.indexOf("student id");
+
+  if (idCol === -1) {
+    throw new Error("Student ID column not found");
+  }
+
+  for (let i = 1; i < data.length; i++) {
+    const rowId = String(data[i][idCol]).trim().toUpperCase();
+
+    if (rowId === studentId) {
+      return {
+        headers: headers,
+        row: data[i]
+      };
+    }
+  }
+
+  return null;
+}
+
+
+/*************************************************
+ * SAFE COLUMN GETTER
+ *************************************************/
+function getValue(headers, row, name) {
+  const index = headers.indexOf(name.toLowerCase());
+  if (index === -1) return 0;
+
+  const value = row[index];
+
+  if (value === "" || value === null || value === undefined) return 0;
+
+  return value;
+}
+
+
+/*************************************************
+ * MAP DATA TO FRONTEND FORMAT
+ *************************************************/
+function mapRow(payload) {
+  const headers = payload.headers;
+  const row = payload.row;
+
+  const get = (name) => getValue(headers, row, name);
+
+  // Parse numbers safely
+  const excelTheory = Number(get("excel theory"));
+  const wordTheory = Number(get("word theory"));
+  const pptTheory = Number(get("powerpoint theory"));
+
+  const excelPractical = Number(get("excel practical"));
+  const wordPractical = Number(get("word practical"));
+  const pptPractical = Number(get("power point practical"));
+
+  const theoryTotal = Number(get("theory total marks"));
+  const practicalTotal = Number(get("practical total marks"));
+  const grandTotal = Number(get("grand total"));
+  const percentage = Number(get("percentage"));
+
+  return {
+    id: get("student id"),
+    name: get("full name"),
+    mobile: get("mobile number"),
+    email: get("email address"),
+    batch: get("batch"),
+
+    // THEORY (40)
+    excelTheory,
+    wordTheory,
+    pptTheory,
+    theoryTotal,
+
+    // PRACTICAL (60)
+    excelPractical,
+    wordPractical,
+    pptPractical,
+    practicalTotal,
+
+    // FINAL
+    grandTotal,
+    percentage,
+    grade: get("grade"),
+    result: get("result"),
+
+    certificateNumber: get("certificate number"),
+    issueDate: get("issue date")
+  };
+}
+
+
+/*************************************************
+ * OUTPUT HANDLER
+ *************************************************/
+function output(data, callback) {
+  const json = JSON.stringify(data);
+
+  if (callback) {
+    return ContentService
+      .createTextOutput(`${callback}(${json})`)
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+
+  return ContentService
+    .createTextOutput(json)
+    .setMimeType(ContentService.MimeType.JSON);
+}
